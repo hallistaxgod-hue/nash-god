@@ -1,5 +1,5 @@
 <title>Наш год</title>
-<meta name="claude:search" content="Пиксельная игра в браузере, сделанная как подарок. По заснеженной карте идут двое героев, вдоль тропинки стоят 12 сундуков по месяцам года, каждый открывает карточку воспоминания с фото, подписью и датой. Выглядит как ретро-игра в духе 8-бит и как фотоальбом. Пока вместо фото стоят заглушки.">
+<meta name="claude:search" content="Пиксельная игра в браузере, сделанная как подарок. По тёмной заснеженной карте идут двое героев, вдоль тропинки стоят двенадцать деревянных указателей по месяцам года, каждый открывает карточку воспоминания с фото, подписью и датой. Выглядит как ретро-игра в духе 8-бит и как фотоальбом. Пока вместо фото стоят заглушки.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -8,7 +8,7 @@
 /* Layout: one full-screen pixel scene on a canvas; HTML layers float above it
    (chapters panel top-left, sound top-right, main button bottom, memory card in the centre). */
 :root {
-  --ground: #3d5266;
+  --ground: #2b3c4e;
   --snow: #e6eff6;
   --ink: #2a1d14;
   --gold: #f2b632;
@@ -45,7 +45,7 @@ body {
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
-#app { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--ground); }
+#app { position: relative; width: 100%; height: 100%; overflow: hidden; background: #243344; }
 #game {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   image-rendering: pixelated; image-rendering: crisp-edges;
@@ -53,7 +53,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 #app::after {
   content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: radial-gradient(ellipse at center, transparent 55%, rgba(6, 12, 20, .5) 100%);
+  background: radial-gradient(ellipse at center, transparent 42%, rgba(5, 10, 18, .68) 100%);
 }
 .layer { position: absolute; inset: 0; z-index: 5; }
 .gutter {
@@ -183,7 +183,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 </style>
 
 <div id="app">
-  <canvas id="game" aria-label="Заснеженная карта с двумя героями и двенадцатью сундуками"></canvas>
+  <canvas id="game" aria-label="Заснеженная карта с двумя героями и двенадцатью указателями года"></canvas>
 
   <div id="start" class="layer gutter">
     <div class="title-block">
@@ -206,7 +206,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
       <button class="btn small" id="btnSound">Звук вкл</button>
     </div>
     <div class="row bottom">
-      <p class="hint" id="hint">Касайся карты, чтобы идти. В сундуках лежат воспоминания.</p>
+      <p class="hint" id="hint">Касайся карты, чтобы идти. У отметок на тропе — воспоминания.</p>
       <button class="btn" id="btnGo">В путь: январь</button>
     </div>
   </div>
@@ -585,45 +585,50 @@ function snowman(x, y) {
   R(x - 11, y - 17, 6, 0.5, '#5b3a22'); R(x - 13, y - 19, 0.5, 2.5, '#5b3a22'); R(x + 6, y - 14, 6, 0.5, '#5b3a22'); R(x + 11, y - 16, 0.5, 2.5, '#5b3a22');
   R(x - 4, y - 26, 8, 1, '#1b222b'); R(x - 3, y - 31, 6, 5, '#1b222b'); R(x - 3, y - 27.5, 6, 1, '#d9473f'); R(x - 3, y - 31, 1, 5, '#323d49');
 }
-function chestDraw(x, y, i, t) {
+/* replaces chest sprites with wooden signpost + month board + pixel heart */
+function markerDraw(x, y, i, t) {
   const done = opened[i], g = FR(x, y);
-  g(-17, -2, 34, 5, 'rgba(0,0,0,.28)');
-  g(-14, -17, 28, 17, '#8a5226'); g(-14, -17, 28, 1, '#b5733a');
-  g(-14, -12, 28, 1, '#6d3f1a'); g(-14, -7, 28, 1, '#6d3f1a'); g(10, -17, 4, 17, 'rgba(0,0,0,.18)'); g(-14, -3, 28, 3, '#5a3414');
-  for (let k = -12; k < 10; k += 7) { g(k, -15, 5, 1, '#a0642e'); g(k + 2, -10, 5, 1, '#a0642e'); }
-  g(-14, -17, 3, 17, '#f2b632'); g(11, -17, 3, 17, '#f2b632'); g(-14, -17, 1, 17, '#ffe08a'); g(-14, -4, 28, 2, '#d99a1f');
-  g(-13, -15, 1, 1, '#7a4a10'); g(-13, -5, 1, 1, '#7a4a10'); g(12, -15, 1, 1, '#7a4a10'); g(12, -5, 1, 1, '#7a4a10');
-  if (done) {
-    g(-13, -34, 26, 18, '#6d3f1a'); g(-12, -33, 24, 16, '#8a5226'); g(-13, -34, 3, 18, '#f2b632'); g(10, -34, 3, 18, '#f2b632');
-    g(-13, -36, 26, 3, '#a86a33'); g(-12, -37, 24, 2, '#c98a47');
-    g(-12, -19, 24, 4, '#2a160a'); g(-11, -20, 22, 1, '#ffe08a');
-    g(-10, -22, 20, 3, '#f2b632'); g(-8, -24, 16, 2, '#f2b632'); g(-5, -25, 10, 1, '#ffd66b');
-    g(-8, -23, 2, 1, '#fff2b0'); g(1, -22, 2, 1, '#fff2b0'); g(5, -24, 2, 1, '#fff2b0'); g(-3, -21, 2, 1, '#d99a1f');
-    if (!reduce) {
-      const bob = Math.round(Math.sin(t * 2 + i) * 2);
-      g(-4, -34 + bob, 3, 1, '#d9473f'); g(1, -34 + bob, 3, 1, '#d9473f'); g(-5, -33 + bob, 10, 2, '#d9473f');
-      g(-4, -31 + bob, 8, 1, '#d9473f'); g(-3, -30 + bob, 6, 1, '#d9473f'); g(-1, -29 + bob, 2, 1, '#d9473f'); g(-4, -33 + bob, 1, 1, '#ff8a80');
-    }
-  } else {
-    g(-14, -21, 28, 4, '#a86a33'); g(-13, -24, 26, 3, '#a86a33'); g(-11, -26, 22, 2, '#a86a33'); g(-8, -27, 16, 1, '#a86a33');
-    g(-14, -21, 28, 1, '#c98a47'); g(-13, -24, 26, 1, '#c98a47'); g(-11, -26, 22, 1, '#d8a05c'); g(-8, -27, 16, 1, '#e0ac68');
-    g(10, -24, 4, 3, 'rgba(0,0,0,.18)'); g(8, -26, 3, 2, 'rgba(0,0,0,.18)');
-    for (const bx of [-14, 11]) { g(bx, -21, 3, 4, '#f2b632'); g(bx + (bx < 0 ? 1 : 0), -24, 2, 3, '#f2b632'); }
-    g(-2, -27, 4, 11, '#f2b632'); g(-2, -27, 1, 11, '#ffe08a');
-    g(-3, -20, 6, 6, '#d99a1f'); g(-2, -19, 4, 4, '#f7c845'); g(-2, -19, 4, 1, '#fff2b0'); g(-1, -18, 2, 2, '#2a160a'); g(-1, -16, 1, 1, '#2a160a');
-    if (!reduce) for (let k = 0; k < 4; k++) {
-      const a = t * 2 + k * 1.6, sx = Math.round(Math.cos(a) * 22), sy = Math.round(-24 + Math.sin(a * 1.3) * 14);
-      if (Math.sin(a * 3) > 0) { g(sx, sy, 2, 2, '#fff2b0'); g(sx - 1, sy + 0, 1, 1, '#ffe08a'); g(sx + 2, sy, 1, 1, '#ffe08a'); }
-    }
-  }
-  g(-2, -50, 4, 26, '#4a2a12'); g(-2, -50, 1, 26, '#6b4220');
-  g(-31, -75, 62, 30, '#2f1a0a'); g(-30, -74, 60, 28, '#4a2a12');
-  g(-29, -73, 58, 26, done ? '#5f7a6a' : '#f2b632');
-  g(-29, -73, 58, 2, done ? '#7f9a8a' : '#ffd66b'); g(-29, -49, 58, 2, done ? '#476052' : '#c98a1f');
-  g(-28, -72, 1, 1, '#2f1a0a'); g(27, -72, 1, 1, '#2f1a0a'); g(-28, -50, 1, 1, '#2f1a0a'); g(27, -50, 1, 1, '#2f1a0a');
+  // shadow
+  g(-8, -1, 16, 2, 'rgba(0,0,0,.28)');
+  // post
+  g(-1.5, -76, 3, 74, '#4a2a12'); g(-1.5, -76, 1, 74, '#6b4220'); g(1, -76, 1, 74, '#33200e');
+  // board frame + fill
+  g(-24, -78, 48, 24, '#2f1a0a'); g(-23, -77, 46, 22, '#4a2a12');
+  g(-22, -76, 44, 20, done ? '#5f7a6a' : '#f2b632');
+  g(-22, -76, 44, 2, done ? '#7f9a8a' : '#ffd66b');
+  g(-22, -58, 44, 2, done ? '#476052' : '#c98a1f');
+  // corner pixels
+  g(-23, -77, 1, 1, '#2f1a0a'); g(22, -77, 1, 1, '#2f1a0a'); g(-23, -55, 1, 1, '#2f1a0a'); g(22, -55, 1, 1, '#2f1a0a');
+  // snow ledge on board top
+  g(-22, -54, 44, 1, '#eaf2f8'); g(-18, -53, 36, 1, '#c8dae6');
+  // month label
   ctx.font = '8px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   ctx.fillStyle = done ? '#dff0e4' : '#2a1d14';
-  ctx.fillText(MONTHS[i][0], x, y - 35);
+  ctx.fillText(MONTHS[i][0], x, y - 36);
+  if (!done) {
+    // pixel heart bobbing above post
+    const bob = reduce ? 0 : Math.round(Math.sin(t * 2.2 + i) * 2);
+    // heart pattern: 7 cols × 7 rows in 2-half-unit pixels, centred at x, top at world y-48
+    // rows: [skip1,cols1-2,skip1,cols4-5], [cols0-6], [cols0-6], [cols0-6], [cols1-5], [cols2-4], [col3]
+    const hc = '#d9473f', hl = '#ff8a80';
+    const H7 = -96 + bob; // base in half-units
+    // row0: col1-2, col4-5
+    g(2, H7, 4, 2, hc); g(8, H7, 4, 2, hc);
+    // rows 1-3: full width 14
+    g(0, H7 + 2, 14, 6, hc);
+    // row4: col1-5 → x offset 2, width 10
+    g(2, H7 + 8, 10, 2, hc);
+    // row5: col2-4 → offset 4, width 6
+    g(4, H7 + 10, 6, 2, hc);
+    // row6: col3 → offset 6, width 2
+    g(6, H7 + 12, 2, 2, hc);
+    // highlight pixel
+    g(4, H7 + 2, 2, 2, hl);
+  } else {
+    // small gold star for completed
+    g(-2, -90, 4, 2, '#ffd66b'); g(-4, -88, 8, 2, '#ffd66b'); g(-2, -86, 4, 2, '#ffd66b'); g(0, -92, 2, 8, '#ffd66b');
+    g(-1, -90, 2, 2, '#fff2b0');
+  }
 }
 
 /* ---------- render ---------- */
@@ -635,8 +640,8 @@ function drift(sx, sy, w) {
 function render(t) {
   ctx.setTransform(K, 0, 0, K, 0, 0); ctx.imageSmoothingEnabled = false;
   const cx = Math.round(cam * K) / K;
-  R(0, 0, W, H, '#3d5266');
-  R(0, 0, W, 6, 'rgba(20,32,48,.25)'); R(0, 6, W, 6, 'rgba(20,32,48,.12)');
+  R(0, 0, W, H, '#2e4156');
+  R(0, 0, W, 6, 'rgba(16, 28, 44,.3)'); R(0, 6, W, 6, 'rgba(16, 28, 44,.14)');
   const c0 = Math.floor(cx / 3);
   for (let gx = c0; gx <= c0 + Math.ceil(W / 3) + 1; gx++) {
     for (let gy = 0; gy < Math.ceil(H / 3); gy++) {
@@ -679,17 +684,18 @@ function render(t) {
     const x = k * 11, fy = pathY(x) + (k % 2 ? 3 : -2) + Math.round((hash2(k, 77) - 0.5) * 4) / 2;
     R(x - cx, fy, 2, 1, '#bdd0de'); R(x - cx + 0.5, fy - 0.5, 1, 0.5, '#d0dfea');
   }
+  // lamp glows (boosted for darker scene)
   for (const l of lamps) {
     const sx = Math.round(l.x - cx);
     if (sx < -40 || sx > W + 40) continue;
-    disc(sx, l.y - 20, 34, '#ffd27a', 0.05); disc(sx, l.y - 20, 24, '#ffd27a', 0.07); disc(sx, l.y - 20, 14, '#ffd27a', 0.09); disc(sx, l.y - 20, 6, '#fff0b8', 0.12);
+    disc(sx, l.y - 20, 34, '#ffd27a', 0.07); disc(sx, l.y - 20, 24, '#ffd27a', 0.095); disc(sx, l.y - 20, 14, '#ffd27a', 0.12); disc(sx, l.y - 20, 6, '#fff0b8', 0.16);
   }
+  // marker glows (soft blue-gold shimmer for unopened)
   for (const c of chests) {
     if (opened[c.i]) continue;
     const sx = Math.round(c.x - cx);
     if (sx < -40 || sx > W + 40) continue;
-    const r = 15 + (reduce ? 0 : Math.round(Math.sin(t * 3) * 2));
-    disc(sx, c.y - 8, r, '#ffe08a', 0.09); disc(sx, c.y - 8, r - 5, '#ffe08a', 0.11); disc(sx, c.y - 8, r - 10, '#fff2b0', 0.12);
+    disc(sx, c.y - 42, 14, '#cfe3ff', 0.06); disc(sx, c.y - 42, 9, '#cfe3ff', 0.09); disc(sx, c.y - 42, 4, '#e8f2ff', 0.12);
   }
   const list = [];
   for (const s of statics) if (s.x > cx - 50 && s.x < cx + W + 50) list.push(s);
@@ -706,11 +712,13 @@ function render(t) {
       case 'snowman': snowman(sx, sy); break;
       case 'bush': bush(sx, sy, o.v); break;
       case 'rock': rock(sx, sy); break;
-      case 'chest': chestDraw(sx, sy, o.i, t); break;
+      case 'chest': markerDraw(sx, sy, o.i, t); break;
       case 'him': person(sx, sy, HIM, st(lead.moving), lead.dir, t); break;
       case 'her': person(sx, sy, HER, st(foll.moving), foll.dir, t); break;
     }
   }
+  // global darkening overlay
+  R(0, 0, W, H, 'rgba(9, 16, 28, .32)');
   if (state === 'start') {
     ctx.font = '8px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     [[lead, CONFIG.labelHim], [foll, CONFIG.labelHer]].forEach(([p, name]) => {
@@ -892,7 +900,7 @@ cv.addEventListener('pointerdown', e => {
   if (state !== 'play') return;
   const r = cv.getBoundingClientRect(), lx = (e.clientX - r.left) / S, ly = (e.clientY - r.top) / S, wx = lx + Math.round(cam * K) / K;
   for (const c of chests) {
-    if (Math.abs(wx - c.x) < 14 && ly > c.y - 38 && ly < c.y + 4) { walkTo(c.i); return; }
+    if (Math.abs(wx - c.x) < 14 && ly > c.y - 46 && ly < c.y + 4) { walkTo(c.i); return; }
   }
   goChest = -1; target = { x: clamp(wx, 20, WORLD_W - 20), y: clamp(ly, 26, H - 6) };
   $('hint').hidden = true;
