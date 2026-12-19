@@ -418,32 +418,41 @@ function person(x, y, c, st, dir, t) {
   }
 }
 function pine(x, y, h, seed) {
-  const g = FR(x, y), H2 = h * 2, th = Math.max(6, Math.round(H2 * 0.14)), fh = H2 - th;
-  const L = fh > 52 ? 5 : 4, lh = Math.ceil(fh / L);
-  g(-13, -2, 30, 4, 'rgba(0,0,0,.24)'); g(-8, -1, 22, 3, 'rgba(0,0,0,.14)');
-  g(-2, -th, 5, th, '#4a3326'); g(-2, -th, 2, th, '#5e4331'); g(2, -th, 1, th, '#35241a');
-  for (let r = 0; r < fh; r++) {
-    const layer = Math.floor(r / lh), inl = r % lh, yy = -H2 + r;
-    const half = Math.round(2 + layer * 4.4 + inl * (9 / lh));
-    const hw = half + (hash2(seed + r, 17) < 0.33 ? 1 : 0);
-    g(-hw, yy, hw * 2 + 1, 1, '#1d5a43');
-    const sh = Math.max(2, Math.round(hw * 0.55));
-    g(-hw, yy, sh, 1, '#143e31');
-    const lt = Math.max(1, Math.round(hw * 0.28));
-    g(hw - lt + 1, yy, lt, 1, '#2f7a58');
-    const n = hash2(seed * 3 + r * 7, 5);
-    if (n < 0.3) g(-hw + 1 + Math.floor(n * 30) % Math.max(1, hw * 2 - 2), yy, 1, 1, '#3f946b');
-    else if (n > 0.85) g(-hw + 1 + Math.floor(n * 90) % Math.max(1, hw * 2 - 2), yy, 1, 1, '#0f2f25');
-    if (inl <= Math.round(lh * 0.34)) {
-      const sw = Math.max(1, hw * 2 + 1 - (layer > 0 ? 2 : 0));
-      g(-sw / 2 + 0.5, yy, sw, 1, '#eaf2f8'); g(-sw / 2 + 0.5, yy, Math.max(1, Math.round(sw * 0.4)), 1, '#c6d9e7');
+  const g = FR(x, y), H2 = h * 2, th = Math.max(5, Math.round(H2 * 0.1)), fh = H2 - th;
+  const L = h > 34 ? 5 : 4, step = fh / (L + 0.6), tH = step * 1.75, maxW = 6 + h * 0.4;
+  g(-14, -2, 32, 4, 'rgba(0,0,0,.24)'); g(-9, -1, 24, 3, 'rgba(0,0,0,.14)');
+  g(-3, -th, 6, th, '#6e3a22'); g(-3, -th, 2, th, '#8a4b2c'); g(2, -th, 1, th, '#4d2616');
+  for (let k = L - 1; k >= 0; k--) {
+    const yt = -H2 + k * step, yb = yt + tH, Wk = Math.round(3 + (k + 1) / L * maxW);
+    for (let a = -Wk; a <= Wk; a++) {
+      const t = Math.abs(a) / Wk;
+      const top = Math.round(yt + Math.pow(t, 1.1) * tH * 0.62);
+      const lobe = Math.round(2.5 * Math.abs(Math.sin(a * 0.55 + k * 1.7 + seed)));
+      const bot = Math.round(yb - lobe - t * t * tH * 0.18);
+      if (bot <= top + 1) continue;
+      const hgt = bot - top;
+      g(a, top, 1, hgt, a < -Wk * 0.2 ? '#46a24a' : (a > Wk * 0.35 ? '#1f6a32' : '#2f8a3c'));
+      g(a, bot - 3, 1, 3, '#17482a'); g(a, bot - 1, 1, 1, '#0f3320');
+      if (a === -Wk || a === Wk) g(a, top, 1, hgt, '#17482a');
+      const n = hash2(seed + a * 7 + k * 31, 5);
+      if (n < 0.16) g(a, top + 3 + Math.floor(n * 90) % Math.max(1, hgt - 6), 1, 1, a < 0 ? '#6cbc50' : '#2a7a38');
+      else if (n > 0.92) g(a, top + 3 + Math.floor(n * 150) % Math.max(1, hgt - 6), 1, 1, '#17482a');
+      const sd = Math.round((2.5 + 3.4 * (0.5 + 0.5 * Math.sin(a * 0.42 + k * 2.1 + seed * 0.3))) * (1 - t * 0.35) + (k === 0 ? 3 : 0));
+      const sdc = Math.min(sd, hgt - 3);
+      if (sdc > 1) {
+        g(a, top, 1, sdc, a > Wk * 0.4 ? '#d3e3ef' : '#eef5fa');
+        g(a, top, 1, 1, '#ffffff'); g(a, top + sdc - 1, 1, 1, '#a9c4d8');
+      }
     }
-    if (inl >= lh - 2 && hash2(seed + r * 13, 9) > 0.55) {
-      const px = -hw + Math.floor(hash2(r, seed) * (hw * 2 - 1));
-      g(px, yy, 2, 1, '#e4eef6');
+    if (k > 0) for (let b = 0; b < 2; b++) {
+      const n = hash2(seed + k * 5 + b, 11), bx = Math.round((n - 0.5) * Wk * 1.1), by = Math.round(yt + tH * (0.46 + 0.14 * b)), rx = 3 + Math.floor(n * 3), ry = 2;
+      for (let dy = -ry; dy <= ry; dy++) {
+        const w = Math.round(rx * Math.sqrt(1 - (dy / ry) * (dy / ry)));
+        g(bx - w, by + dy, 2 * w + 1, 1, dy < 0 ? '#ffffff' : (dy === ry ? '#a9c4d8' : '#e4eef7'));
+      }
     }
   }
-  g(-1, -H2 - 1, 3, 2, '#eaf2f8');
+  g(-1, -H2 - 2, 3, 3, '#ffffff'); g(0, -H2 - 3, 1, 1, '#ffffff');
 }
 function bush(x, y) {
   R(x - 8, y - 1, 16, 2, 'rgba(0,0,0,.22)');
