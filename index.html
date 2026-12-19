@@ -345,7 +345,7 @@ function buildWorld() {
     const x = Math.round(r2() * WORLD_W), y = Math.round(14 + r2() * (H - 12)), kind = r2() < 0.6 ? 'bush' : 'rock';
     if (Math.abs(y - pathY(x)) < 20) continue;
     if (houses.some(o => Math.abs(x - o.x) < 34 && y > o.y - 52 && y < o.y + 8)) continue;
-    statics.push({ t: kind, x, y });
+    statics.push({ t: kind, x, y, v: Math.floor(r2() * 7) });
   }
   statics.sort((a, b) => a.y - b.y);
 }
@@ -454,12 +454,66 @@ function pine(x, y, h, seed) {
   }
   g(-1, -H2 - 2, 3, 3, '#ffffff'); g(0, -H2 - 3, 1, 1, '#ffffff');
 }
-function bush(x, y) {
-  R(x - 8, y - 1, 16, 2, 'rgba(0,0,0,.22)');
-  disc(x - 4, y - 4, 4, '#1b4a37'); disc(x + 3, y - 4, 4.5, '#1f5640'); disc(x, y - 6, 4.5, '#2b6a4f');
-  disc(x - 1, y - 7, 3, '#3a8160', 0.8);
-  R(x - 4, y - 10.5, 8, 1.5, '#eaf2f8'); R(x - 6, y - 8.5, 3, 1, '#eaf2f8'); R(x + 3, y - 8, 3, 1, '#eaf2f8');
-  R(x - 2, y - 5, 1, 1, '#d9473f'); R(x + 2, y - 4, 1, 1, '#d9473f'); R(x + 4, y - 6, 1, 1, '#d9473f');
+const BUSH_E = [
+  [[0, -10, 22, 11]],
+  [[-6, -10, 18, 11], [11, -9, 16, 9]],
+  [[0, -8, 18, 9]],
+  [[-14, -12, 18, 13], [8, -14, 20, 15], [24, -8, 12, 9]],
+  [[0, -11, 26, 12], [-15, -7, 12, 8]],
+  [[0, -12, 30, 13]],
+  [[-12, -10, 16, 11], [12, -10, 16, 11]]
+];
+const BUSH_N = BUSH_E.length, bushCache = [];
+function bakeBush(v) {
+  const E = BUSH_E[v];
+  let minx = 1e9, maxx = -1e9, miny = 1e9;
+  E.forEach(([cx, cy, rx, ry]) => { minx = Math.min(minx, cx - rx - 2); maxx = Math.max(maxx, cx + rx + 2); miny = Math.min(miny, cy - ry - 4); });
+  minx = Math.floor(minx); maxx = Math.ceil(maxx); miny = Math.floor(miny);
+  const w = maxx - minx + 1, h = -miny, ox = -minx;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d');
+  const P = (px, py, col) => { q.fillStyle = col; q.fillRect(px + ox, py + h, 1, 1); };
+  const inside = (px, py) => {
+    if (py >= 0) return false;
+    let m = 1e9;
+    for (const [cx, cy, rx, ry] of E) m = Math.min(m, ((px - cx) / rx) ** 2 + ((py - cy) / ry) ** 2);
+    return m <= 1 + (hash2(px * 5 + v * 31, py * 3 + 9) - 0.5) * 0.3;
+  };
+  const ins = [], top = [];
+  for (let px = minx; px <= maxx; px++) {
+    ins[px] = []; top[px] = null;
+    for (let py = miny; py < 0; py++) { const k = inside(px, py); ins[px][py] = k; if (k && top[px] === null) top[px] = py; }
+  }
+  let bt = 1e9; for (let px = minx; px <= maxx; px++) if (top[px] !== null) bt = Math.min(bt, top[px]);
+  const bh = -bt;
+  const snowAt = [];
+  for (let px = minx; px <= maxx; px++) {
+    if (top[px] === null) continue;
+    const d = 2 + Math.floor(hash2(Math.floor(px / 2), v + 77) * 3) + Math.round(Math.sin(px * 0.3 + v) * 1.2);
+    for (let py = miny; py < 0; py++) {
+      if (!ins[px][py]) continue;
+      const ny = (py - bt) / bh, nx = (px - (minx + maxx) / 2) / (maxx - minx), n = hash2(px * 13 + v * 101, py * 7 + 3), rel = py - top[px];
+      if (rel < d) { P(px, py, rel === 0 ? '#ffffff' : rel === d - 1 ? '#a9c4d8' : (nx > 0.1 ? '#d3e3ef' : '#eef5fa')); continue; }
+      let col;
+      if (py >= -2) col = py === -1 ? '#141c28' : '#1c2a3a';
+      else {
+        const lc = 0.55 - ny * 0.4;
+        col = n < lc * 0.4 ? '#62b862' : n < lc ? '#2f8050' : ny > 0.6 ? '#173d33' : '#1d4f3d';
+        if (n < lc * 0.4 && ins[px + 1] && ins[px + 1][py - 1] && py - 1 > top[px + 1] + d) P(px + 1, py - 1, '#3f9458');
+      }
+      P(px, py, col);
+    }
+    const sp = hash2(px + v * 17, 41);
+    if (sp > 0.62) {
+      const y0 = top[px] - 1;
+      if (y0 >= miny) P(px, y0, sp > 0.85 ? '#eef5fa' : sp > 0.74 ? '#3f9458' : '#2f8050');
+    }
+  }
+  return { c, ox, h, sw: (maxx - minx) / 4 };
+}
+function bush(x, y, v) {
+  const b = bushCache[v] || (bushCache[v] = bakeBush(v));
+  R(x - b.sw, y - 0.5, b.sw * 2, 2, 'rgba(0,0,0,.22)'); R(x - b.sw + 1.5, y - 1, b.sw * 2 - 3, 1, 'rgba(0,0,0,.12)');
+  ctx.drawImage(b.c, x - b.ox / 2, y - b.h / 2, b.c.width / 2, b.c.height / 2);
 }
 function rock(x, y) {
   R(x - 7, y - 1, 14, 2, 'rgba(0,0,0,.22)');
@@ -650,7 +704,7 @@ function render(t) {
       case 'house': house(sx, sy, o.v, t); break;
       case 'lamp': lampDraw(sx, sy, t); break;
       case 'snowman': snowman(sx, sy); break;
-      case 'bush': bush(sx, sy); break;
+      case 'bush': bush(sx, sy, o.v); break;
       case 'rock': rock(sx, sy); break;
       case 'chest': chestDraw(sx, sy, o.i, t); break;
       case 'him': person(sx, sy, HIM, st(lead.moving), lead.dir, t); break;
