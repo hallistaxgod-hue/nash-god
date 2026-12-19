@@ -302,16 +302,17 @@ function hash2(a, b) {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
+const K = 2; // device pixels per world unit: every world pixel is split 2x2
 function pathY(x) {
   const amp = Math.min(H * 0.16, 34);
-  return Math.round(H * 0.52 + Math.sin(x / 78) * amp + Math.sin(x / 190 + 1.3) * amp * 0.45);
+  return Math.round((H * 0.52 + Math.sin(x / 78) * amp + Math.sin(x / 190 + 1.3) * amp * 0.45) * 2) / 2;
 }
 function R(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
 function disc(cx, cy, r, col, a) {
   ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col;
-  for (let dy = -r; dy <= r; dy++) {
-    const dx = Math.round(Math.sqrt(r * r - dy * dy));
-    ctx.fillRect(cx - dx, cy + dy, dx * 2 + 1, 1);
+  for (let k = -Math.round(r * 2); k <= Math.round(r * 2); k++) {
+    const d = k / 2, dx = Math.round(Math.sqrt(Math.max(0, r * r - d * d)) * 2) / 2;
+    ctx.fillRect(cx - dx, cy + d, dx * 2, 0.5);
   }
   ctx.globalAlpha = 1;
 }
@@ -331,13 +332,20 @@ function buildWorld() {
     const o = { t: 'house', x, y, v }; houses.push(o); statics.push(o);
   });
   [[1010, 1], [2050, -1]].forEach(([x, side]) => statics.push({ t: 'snowman', x, y: pathY(x) + side * 34 }));
-  const r = rng(11), count = Math.floor(WORLD_W * H / 1800);
+  const r = rng(11), count = Math.floor(WORLD_W * H / 2100);
   for (let n = 0; n < count; n++) {
     const x = Math.round(r() * WORLD_W), y = Math.round(10 + r() * (H - 6)), h = 24 + Math.round(r() * 20);
-    if (Math.abs(y - pathY(x)) < 24) continue;
+    if (Math.abs(y - pathY(x)) < 32) continue;
     if (houses.some(o => Math.abs(x - o.x) < 36 && y > o.y - 52 && y < o.y + 8)) continue;
     if (statics.some(o => o.t === 'snowman' && Math.abs(x - o.x) < 14 && Math.abs(y - o.y) < 14)) continue;
     statics.push({ t: 'tree', x, y, h });
+  }
+  const r2 = rng(23), dn = Math.floor(WORLD_W * H / 2400);
+  for (let n = 0; n < dn; n++) {
+    const x = Math.round(r2() * WORLD_W), y = Math.round(14 + r2() * (H - 12)), kind = r2() < 0.6 ? 'bush' : 'rock';
+    if (Math.abs(y - pathY(x)) < 20) continue;
+    if (houses.some(o => Math.abs(x - o.x) < 34 && y > o.y - 52 && y < o.y + 8)) continue;
+    statics.push({ t: kind, x, y });
   }
   statics.sort((a, b) => a.y - b.y);
 }
@@ -346,14 +354,14 @@ function buildFlakes() {
   flakes.length = 0;
   if (reduce) return;
   const r = rng(5);
-  for (let i = 0; i < 70; i++) flakes.push({ x: r() * W, y: r() * H, v: 8 + r() * 14, d: r() * 6.28, big: r() < 0.25 });
+  for (let i = 0; i < 110; i++) flakes.push({ x: r() * W, y: r() * H, v: 8 + r() * 14, d: r() * 6.28, big: r() < 0.22 });
 }
 
 function resize() {
   const cw = app.clientWidth, ch = app.clientHeight;
-  S = Math.max(2, Math.ceil(cw / 420));
+  S = Math.max(2, 2 * Math.ceil(cw / 900));
   W = Math.floor(cw / S); H = Math.floor(ch / S);
-  cv.width = W; cv.height = H;
+  cv.width = W * K; cv.height = H * K;
   cv.style.width = W * S + 'px'; cv.style.height = H * S + 'px';
   ctx.imageSmoothingEnabled = false;
   buildWorld(); buildFlakes();
@@ -361,152 +369,299 @@ function resize() {
   camTarget = clamp(lead.x - W / 2 + 6, 0, WORLD_W - W); cam = camTarget;
 }
 
-/* ---------- sprites ---------- */
-const HIM = { hair: '#3a2a20', coat: '#3f6fb5', scarf: '#d9473f', pants: '#2b3a52', hat: null, long: false };
-const HER = { hair: '#7a4a2a', coat: '#c9566f', scarf: '#e9c46a', pants: '#3b3350', hat: '#f2f2f2', long: true };
-function person(x, y, c, st, dir) {
-  const P = (a, b, w, h, col) => R(x + a, y + b, w, h, col);
-  const la = st === 1 ? 1 : 0, lb = st === 0 ? 1 : 0;
-  P(-5, -1, 11, 2, 'rgba(0,0,0,.28)');
-  P(-3, -5, 2, 5 - la, c.pants); P(-3, -1 - la, 2, 1, '#16110d');
-  P(1, -5, 2, 5 - lb, c.pants); P(1, -1 - lb, 2, 1, '#16110d');
-  P(-4, -11, 8, 7, c.coat);
-  P(-5, -10, 1, 5, c.coat); P(4, -10, 1, 5, c.coat);
-  P(-5, -5, 1, 1, '#f1c9a5'); P(4, -5, 1, 1, '#f1c9a5');
-  P(-4, -12, 8, 2, c.scarf);
-  P(-3, -17, 6, 5, '#f1c9a5');
-  P(-4, -19, 8, 3, c.hair);
-  if (c.long) { P(-4, -17, 1, 7, c.hair); P(3, -17, 1, 7, c.hair); }
-  if (c.hat) { P(-4, -20, 8, 4, c.hat); P(-1, -22, 2, 2, '#ffffff'); }
-  P(-3, -16, 6, 1, c.hair);
-  if (dir > 0) { P(0, -14, 1, 1, '#2b2118'); P(2, -14, 1, 1, '#2b2118'); }
-  else { P(-3, -14, 1, 1, '#2b2118'); P(-1, -14, 1, 1, '#2b2118'); }
-}
-function pine(x, y, h) {
-  const th = Math.max(3, Math.round(h * 0.16)), fh = h - th, L = fh > 26 ? 4 : 3, lh = Math.ceil(fh / L);
-  R(x - 1, y - th, 3, th, '#4a3326');
-  for (let r = 0; r < fh; r++) {
-    const layer = Math.floor(r / lh), inl = r % lh;
-    const half = Math.round(1.5 + layer * 2.2 + inl * (4 / lh));
-    const yy = y - h + r;
-    R(x - half, yy, half * 2 + 1, 1, '#1f4f3b');
-    R(x - half, yy, 2, 1, '#174032');
-    R(x + half - 1, yy, 1, 1, '#2b6a4f');
-    if (inl <= 1) R(x - half + 1, yy, half * 2 - 1, 1, '#dbe7f1');
-  }
-}
-function house(x, y, v) {
-  const w = [30, 36, 26][v], h = [18, 20, 16][v], rh = Math.round(w * 0.42), x0 = x - w / 2;
-  R(x0 - 1, y - 1, w + 3, 3, 'rgba(0,0,0,.25)');
-  R(x0, y - h, w, h, '#b9824f'); R(x0, y - 3, w, 3, '#8f5f36');
-  for (let r = 0; r < rh; r++) {
-    const half = Math.round(2 + (w / 2 + 2) * (r / rh)), yy = y - h - rh + r;
-    R(x - half, yy, half * 2, 1, '#b4423a');
-    if (r < rh * 0.6) R(x - half + 1, yy, half * 2 - 2, 1, '#e9f1f8');
-  }
-  R(x0 + 4, y - h + 5, 6, 6, '#4a2d1a'); R(x0 + 5, y - h + 6, 4, 4, '#ffd66b');
-  R(x + w / 2 - 10, y - 11, 6, 11, '#5b3a22');
-}
-function lampDraw(x, y) {
-  R(x - 1, y - 16, 2, 16, '#1b222b'); R(x - 3, y - 1, 6, 1, '#1b222b');
-  R(x - 3, y - 20, 6, 4, '#ffd66b'); R(x - 4, y - 21, 8, 1, '#1b222b'); R(x - 4, y - 22, 8, 1, '#e9f1f8');
-}
-function snowman(x, y) {
-  R(x - 7, y - 1, 15, 2, 'rgba(0,0,0,.22)');
-  disc(x, y - 6, 6, '#f1f6fa'); disc(x, y - 13, 4, '#f1f6fa'); disc(x, y - 19, 3, '#f1f6fa');
-  R(x - 2, y - 20, 1, 1, '#1b222b'); R(x + 1, y - 20, 1, 1, '#1b222b'); R(x, y - 18, 3, 1, '#e8872b');
-  R(x - 3, y - 16, 7, 1, '#d9473f');
-  R(x - 1, y - 14, 1, 1, '#1b222b'); R(x - 1, y - 11, 1, 1, '#1b222b');
-}
-function chestDraw(x, y, i, t) {
-  const done = opened[i];
-  R(x - 8, y - 1, 17, 2, 'rgba(0,0,0,.28)');
-  R(x - 7, y - 8, 14, 8, '#8a5226'); R(x - 7, y - 2, 14, 2, '#6d3f1a');
-  R(x - 1, y - 8, 2, 8, '#f2b632'); R(x - 7, y - 8, 1, 8, '#f2b632'); R(x + 6, y - 8, 1, 8, '#f2b632');
-  if (done) {
-    R(x - 6, y - 10, 12, 2, '#2a160a'); R(x - 5, y - 11, 10, 1, '#ffe08a');
-    R(x - 7, y - 16, 14, 4, '#a86a33'); R(x - 7, y - 16, 14, 1, '#c98a47');
+/* ---------- sprites: drawn in half-units (K = 2 device pixels per world unit) ---------- */
+const FR = (ox, oy) => (a, b, w, h, c) => R(ox + a / 2, oy + b / 2, w / 2, h / 2, c);
+const SKIN = '#f1c9a5', SKIN_D = '#d9ab86';
+const HIM = { hair: '#3a2a20', hairL: '#5a4332', coat: '#3f6fb5', coatD: '#2f5590', coatL: '#5b8bd0', scarf: '#d9473f', scarfD: '#a8332d', pants: '#2b3a52', mitt: '#d9473f', hat: null, long: false };
+const HER = { hair: '#7a4a2a', hairL: '#9a6a44', coat: '#c9566f', coatD: '#a23f57', coatL: '#e0788e', scarf: '#e9c46a', scarfD: '#c9a24a', pants: '#3b3350', mitt: '#f2f2f2', hat: '#f2f2f2', hatD: '#cfd8df', long: true };
+function person(x, y, c, st, dir, t) {
+  const f = FR(x, y);
+  const Q = (a, b, w, h, col) => f(dir > 0 ? a : -a - w, b, w, h, col);
+  const la = st === 1 ? 2 : 0, lb = st === 0 ? 2 : 0, bob = st >= 0 ? (st ? 1 : 0) : 0;
+  const flutter = st >= 0 ? 1 : 0;
+  Q(-10, -1, 20, 3, 'rgba(0,0,0,.22)'); Q(-8, -2, 16, 3, 'rgba(0,0,0,.18)');
+  if (c.long) { Q(-6, -39 - bob, 12, 16, c.hair); Q(-7, -36 - bob, 2, 13, c.hair); }
+  // legs + boots
+  Q(-4, -12, 4, 9 - la, c.pants); Q(1, -12, 4, 9 - lb, c.pants);
+  Q(-4, -12, 1, 9 - la, '#3d5070'); Q(1, -12, 1, 9 - lb, '#3d5070');
+  Q(-5, -4 - la, 6, 4, '#2a1b13'); Q(0, -4 - lb, 6, 4, '#2a1b13');
+  Q(-5, -4 - la, 6, 1, '#6b4a33'); Q(0, -4 - lb, 6, 1, '#6b4a33');
+  Q(-5, -1 - la, 6, 1, '#d8e3ec'); Q(0, -1 - lb, 6, 1, '#d8e3ec');
+  // arms (behind)
+  Q(-8, -27 - bob, 3, 11, c.coatD); Q(-8, -17 - bob, 3, 3, c.mitt);
+  // coat
+  Q(-6, -28 - bob, 12, 17, c.coat); Q(-6, -28 - bob, 2, 17, c.coatL); Q(4, -28 - bob, 2, 17, c.coatD);
+  Q(-6, -13 - bob, 12, 2, c.coatD); Q(-7, -12 - bob, 14, 2, c.coatD); Q(-7, -12 - bob, 14, 1, c.coatL);
+  Q(-6, -20 - bob, 12, 2, '#2a1d14'); Q(-1, -20 - bob, 2, 2, '#f2b632');
+  Q(0, -26 - bob, 1, 1, '#1d2430'); Q(0, -23 - bob, 1, 1, '#1d2430');
+  // front arm
+  Q(5, -27 - bob, 3, 11, c.coat); Q(5, -27 - bob, 1, 11, c.coatL); Q(5, -17 - bob, 3, 3, c.mitt); Q(5, -17 - bob, 3, 1, 'rgba(255,255,255,.35)');
+  // scarf + tail
+  Q(-7, -31 - bob, 14, 4, c.scarf); Q(-7, -29 - bob, 14, 1, c.scarfD); Q(-7, -31 - bob, 14, 1, 'rgba(255,255,255,.3)');
+  const tail = flutter ? 2 : 0;
+  Q(-9 - tail, -29 - bob, 3, 8, c.scarf); Q(-9 - tail, -26 - bob, 3, 1, c.scarfD); Q(-9 - tail, -22 - bob, 3, 1, c.scarfD);
+  // head
+  Q(-5, -41 - bob, 10, 10, SKIN); Q(3, -41 - bob, 2, 10, SKIN_D); Q(-5, -32 - bob, 10, 1, SKIN_D);
+  Q(1, -37 - bob, 2, 2, '#2b2118'); Q(-3, -37 - bob, 2, 2, '#2b2118'); Q(1, -37 - bob, 1, 1, '#fff'); Q(-3, -37 - bob, 1, 1, '#fff');
+  Q(-4, -34 - bob, 2, 1, '#e79a8c'); Q(2, -34 - bob, 2, 1, '#e79a8c'); Q(-1, -33 - bob, 2, 1, '#b5665a');
+  // hair
+  Q(-6, -45 - bob, 12, 5, c.hair); Q(-6, -45 - bob, 12, 1, c.hairL); Q(-3, -44 - bob, 5, 1, c.hairL);
+  Q(-6, -41 - bob, 2, 6, c.hair); Q(4, -41 - bob, 2, 6, c.hair);
+  Q(-5, -41 - bob, 10, 2, c.hair); Q(-2, -41 - bob, 2, 1, SKIN); Q(2, -41 - bob, 3, 1, c.hairL);
+  if (c.hat) {
+    Q(-7, -48 - bob, 14, 7, c.hat); Q(-7, -48 - bob, 14, 1, '#ffffff');
+    for (let k = -6; k < 6; k += 3) Q(k, -47 - bob, 1, 5, c.hatD);
+    Q(-7, -43 - bob, 14, 3, '#e8eef2'); Q(-7, -41 - bob, 14, 1, c.hatD);
+    Q(-3, -53 - bob, 6, 5, '#ffffff'); Q(-4, -51 - bob, 8, 2, '#ffffff'); Q(-2, -54 - bob, 4, 1, '#ffffff'); Q(1, -52 - bob, 2, 2, '#dfe9f0');
   } else {
-    R(x - 7, y - 12, 14, 4, '#a86a33'); R(x - 7, y - 12, 14, 1, '#c98a47'); R(x - 7, y - 12, 1, 4, '#f2b632'); R(x + 6, y - 12, 1, 4, '#f2b632'); R(x - 1, y - 12, 2, 4, '#f2b632');
-    R(x - 1, y - 9, 2, 2, '#2a160a');
-    if (!reduce) for (let k = 0; k < 3; k++) {
-      const a = t * 2 + k * 2.1, sx = Math.round(x + Math.cos(a) * 11), sy = Math.round(y - 12 + Math.sin(a * 1.3) * 7);
-      if (Math.sin(a * 3) > 0) R(sx, sy, 1, 1, '#fff2b0');
+    Q(-5, -46 - bob, 4, 1, '#eef5fa'); Q(1, -47 - bob, 3, 1, '#eef5fa');
+  }
+}
+function pine(x, y, h, seed) {
+  const g = FR(x, y), H2 = h * 2, th = Math.max(6, Math.round(H2 * 0.14)), fh = H2 - th;
+  const L = fh > 52 ? 5 : 4, lh = Math.ceil(fh / L);
+  g(-13, -2, 30, 4, 'rgba(0,0,0,.24)'); g(-8, -1, 22, 3, 'rgba(0,0,0,.14)');
+  g(-2, -th, 5, th, '#4a3326'); g(-2, -th, 2, th, '#5e4331'); g(2, -th, 1, th, '#35241a');
+  for (let r = 0; r < fh; r++) {
+    const layer = Math.floor(r / lh), inl = r % lh, yy = -H2 + r;
+    const half = Math.round(2 + layer * 4.4 + inl * (9 / lh));
+    const hw = half + (hash2(seed + r, 17) < 0.33 ? 1 : 0);
+    g(-hw, yy, hw * 2 + 1, 1, '#1d5a43');
+    const sh = Math.max(2, Math.round(hw * 0.55));
+    g(-hw, yy, sh, 1, '#143e31');
+    const lt = Math.max(1, Math.round(hw * 0.28));
+    g(hw - lt + 1, yy, lt, 1, '#2f7a58');
+    const n = hash2(seed * 3 + r * 7, 5);
+    if (n < 0.3) g(-hw + 1 + Math.floor(n * 30) % Math.max(1, hw * 2 - 2), yy, 1, 1, '#3f946b');
+    else if (n > 0.85) g(-hw + 1 + Math.floor(n * 90) % Math.max(1, hw * 2 - 2), yy, 1, 1, '#0f2f25');
+    if (inl <= Math.round(lh * 0.34)) {
+      const sw = Math.max(1, hw * 2 + 1 - (layer > 0 ? 2 : 0));
+      g(-sw / 2 + 0.5, yy, sw, 1, '#eaf2f8'); g(-sw / 2 + 0.5, yy, Math.max(1, Math.round(sw * 0.4)), 1, '#c6d9e7');
+    }
+    if (inl >= lh - 2 && hash2(seed + r * 13, 9) > 0.55) {
+      const px = -hw + Math.floor(hash2(r, seed) * (hw * 2 - 1));
+      g(px, yy, 2, 1, '#e4eef6');
     }
   }
-  const px = x - 14, py = y - 36;
-  R(x - 1, y - 24, 2, 12, '#4a2a12');
-  R(px - 1, py - 1, 30, 14, '#4a2a12');
-  R(px, py, 28, 12, done ? '#5f7a6a' : '#f2b632');
+  g(-1, -H2 - 1, 3, 2, '#eaf2f8');
+}
+function bush(x, y) {
+  R(x - 8, y - 1, 16, 2, 'rgba(0,0,0,.22)');
+  disc(x - 4, y - 4, 4, '#1b4a37'); disc(x + 3, y - 4, 4.5, '#1f5640'); disc(x, y - 6, 4.5, '#2b6a4f');
+  disc(x - 1, y - 7, 3, '#3a8160', 0.8);
+  R(x - 4, y - 10.5, 8, 1.5, '#eaf2f8'); R(x - 6, y - 8.5, 3, 1, '#eaf2f8'); R(x + 3, y - 8, 3, 1, '#eaf2f8');
+  R(x - 2, y - 5, 1, 1, '#d9473f'); R(x + 2, y - 4, 1, 1, '#d9473f'); R(x + 4, y - 6, 1, 1, '#d9473f');
+}
+function rock(x, y) {
+  R(x - 7, y - 1, 14, 2, 'rgba(0,0,0,.22)');
+  disc(x, y - 3, 5, '#566170'); disc(x - 1, y - 4, 4, '#76838f'); disc(x - 2, y - 5, 2, '#95a2ae');
+  R(x - 4, y - 8.5, 8, 1.5, '#eaf2f8'); R(x - 2, y - 9.5, 5, 1, '#f6fafc');
+}
+function house(x, y, v, t) {
+  const g = FR(x, y), w = [30, 36, 26][v] * 2, h = [18, 20, 16][v] * 2, hw = w / 2, rh = Math.round(w * 0.45);
+  g(-hw - 4, -2, w + 10, 6, 'rgba(0,0,0,.24)');
+  for (let r = 0; r < h - 6; r += 4) {
+    g(-hw, -h + r, w, 3, '#b9824f'); g(-hw, -h + r, w, 1, '#d0a06a'); g(-hw, -h + r + 3, w, 1, '#8f5f36');
+    for (let k = 0; k < w; k += 9) if (hash2(k + r * 5 + v, 4) > 0.6) g(-hw + k, -h + r + 1, 3, 1, '#a06c3f');
+  }
+  g(-hw, -h, 2, h, '#cf9a63'); g(hw - 3, -h, 3, h, '#7b5129');
+  g(-hw, -6, w, 6, '#6b6f78');
+  for (let k = 0; k < w; k += 7) { g(-hw + k, -6, 1, 6, '#4f5560'); g(-hw + k + 3, -3, 4, 1, '#858b96'); }
+  g(-hw, -6, w, 1, '#8c93a0'); g(-hw, -7, w, 2, '#eaf2f8');
+  const wx = -hw + 9, wy = -h + 9;
+  g(wx - 8, wy - 7, 34, 38, 'rgba(255,214,107,.10)');
+  g(wx - 2, wy - 1, 16, 16, '#3a2412'); g(wx - 1, wy, 14, 14, '#2a190d');
+  g(wx, wy + 1, 12, 12, '#ffcf5a'); g(wx + 1, wy + 2, 10, 10, '#ffe49a'); g(wx + 2, wy + 3, 4, 4, '#fff3c8');
+  g(wx + 5, wy, 2, 14, '#3a2412'); g(wx, wy + 6, 12, 2, '#3a2412');
+  g(wx - 3, wy + 14, 18, 2, '#eaf2f8'); g(wx - 3, wy + 16, 18, 1, '#b8cad8');
+  const dx = hw - 22;
+  g(dx - 1, -26, 14, 21, '#3a2412'); g(dx, -25, 12, 20, '#5b3a22');
+  g(dx + 5, -25, 1, 20, '#3f2615'); g(dx + 1, -21, 4, 1, '#3f2615'); g(dx + 7, -21, 4, 1, '#3f2615');
+  g(dx + 9, -14, 2, 2, '#f2b632'); g(dx + 3, -23, 6, 6, '#2b6a4f'); g(dx + 4, -22, 4, 4, '#1f4f3b'); g(dx + 5, -23, 2, 2, '#d9473f');
+  g(dx - 3, -6, 20, 3, '#eaf2f8');
+  const eave = -h;
+  for (let r = 0; r < rh; r++) {
+    const half = Math.round(4 + (hw + 6) * (r / rh)), yy = eave - rh + r;
+    g(-half, yy, half * 2, 1, r % 4 === 0 ? '#8c2c28' : '#a83a34');
+    for (let k = -half + 2; k < half - 1; k += 5) if (hash2(k + v * 7, r) > 0.5) g(k + (r % 2) * 2, yy, 2, 1, '#c4504a');
+    g(half - 3, yy, 3, 1, 'rgba(0,0,0,.2)');
+    if (r < rh * 0.58) { g(-half + 2, yy, half * 2 - 4, 1, '#eef5fa'); g(half - 6, yy, 4, 1, '#cfe0ec'); }
+  }
+  const sy = eave - rh + Math.round(rh * 0.58);
+  for (let k = -hw + 3; k < hw - 2; k += 7) g(k, sy, 3, 1 + Math.floor(hash2(k, v) * 2), '#eef5fa');
+  g(-hw - 4, eave, w + 8, 3, '#8c2c28'); g(-hw - 4, eave - 1, w + 8, 2, '#eef5fa');
+  for (let k = -hw; k < hw + 2; k += 5) g(k, eave + 3, 1, 2 + Math.floor(hash2(k, 31) * 4), '#cfe6f5');
+  const cxx = hw - 16, rr = Math.round(((cxx - 4) / (hw + 6)) * rh), top = eave - rh + rr;
+  g(cxx, top - 14, 8, 16, '#7a4a3a'); g(cxx, top - 14, 2, 16, '#955f4c');
+  for (let k = 0; k < 16; k += 4) g(cxx, top - 14 + k, 8, 1, '#5c3a2d');
+  g(cxx - 1, top - 16, 10, 3, '#eaf2f8');
+  if (!reduce) for (let k = 0; k < 4; k++) {
+    const p = (t * 0.35 + k * 0.25) % 1;
+    disc(x + (cxx + 4) / 2 + Math.sin(p * 6 + k) * 2, y + (top - 18) / 2 - p * 16, 1 + p * 2, '#dfe8ef', (1 - p) * 0.55);
+  }
+}
+function lampDraw(x, y, t) {
+  const g = FR(x, y);
+  g(-5, -2, 10, 3, '#10161d'); g(-3, -4, 6, 2, '#1b222b');
+  g(-2, -34, 4, 32, '#1b222b'); g(-2, -34, 1, 32, '#323d49');
+  g(-7, -44, 14, 3, '#1b222b');
+  g(-6, -42, 12, 13, '#1b222b'); g(-5, -41, 10, 11, '#ffcf5a'); g(-4, -40, 8, 9, '#ffe49a'); g(-2, -38, 4, 5, '#fff6d2');
+  g(-1, -42, 2, 13, '#1b222b'); g(-6, -36, 12, 1, '#1b222b');
+  g(-8, -46, 16, 2, '#1b222b'); g(-5, -48, 10, 2, '#1b222b'); g(-9, -47, 18, 3, '#eaf2f8'); g(-6, -49, 12, 2, '#f6fafc');
+}
+function snowman(x, y) {
+  R(x - 9, y - 1, 18, 3, 'rgba(0,0,0,.22)');
+  disc(x, y - 6, 7, '#b9cddd'); disc(x - 0.5, y - 6.5, 6.5, '#dce8f1'); disc(x - 1.5, y - 7.5, 4.5, '#f4f9fc');
+  disc(x, y - 14, 5, '#b9cddd'); disc(x - 0.5, y - 14.5, 4.5, '#dce8f1'); disc(x - 1, y - 15.5, 3, '#f4f9fc');
+  disc(x, y - 20, 4, '#b9cddd'); disc(x - 0.5, y - 20.5, 3.5, '#e4eef6'); disc(x - 1, y - 21.5, 2, '#f8fbfd');
+  R(x - 6, y - 17, 12, 2, '#d9473f'); R(x - 6, y - 17, 12, 0.5, '#ef7a72'); R(x + 3, y - 15, 2.5, 5, '#d9473f'); R(x + 3, y - 12, 2.5, 0.5, '#a8332d');
+  R(x - 2, y - 21.5, 1, 1, '#1b222b'); R(x + 1, y - 21.5, 1, 1, '#1b222b');
+  R(x, y - 20, 4, 1, '#e8872b'); R(x, y - 20.5, 2, 0.5, '#f6a85a');
+  R(x - 2, y - 18.5, 0.5, 0.5, '#1b222b'); R(x - 1, y - 18, 0.5, 0.5, '#1b222b'); R(x + 0.5, y - 18, 0.5, 0.5, '#1b222b'); R(x + 1.5, y - 18.5, 0.5, 0.5, '#1b222b');
+  R(x - 1, y - 14, 1, 1, '#1b222b'); R(x - 1, y - 11, 1, 1, '#1b222b'); R(x - 1, y - 8, 1, 1, '#1b222b');
+  R(x - 11, y - 17, 6, 0.5, '#5b3a22'); R(x - 13, y - 19, 0.5, 2.5, '#5b3a22'); R(x + 6, y - 14, 6, 0.5, '#5b3a22'); R(x + 11, y - 16, 0.5, 2.5, '#5b3a22');
+  R(x - 4, y - 26, 8, 1, '#1b222b'); R(x - 3, y - 31, 6, 5, '#1b222b'); R(x - 3, y - 27.5, 6, 1, '#d9473f'); R(x - 3, y - 31, 1, 5, '#323d49');
+}
+function chestDraw(x, y, i, t) {
+  const done = opened[i], g = FR(x, y);
+  g(-17, -2, 34, 5, 'rgba(0,0,0,.28)');
+  g(-14, -17, 28, 17, '#8a5226'); g(-14, -17, 28, 1, '#b5733a');
+  g(-14, -12, 28, 1, '#6d3f1a'); g(-14, -7, 28, 1, '#6d3f1a'); g(10, -17, 4, 17, 'rgba(0,0,0,.18)'); g(-14, -3, 28, 3, '#5a3414');
+  for (let k = -12; k < 10; k += 7) { g(k, -15, 5, 1, '#a0642e'); g(k + 2, -10, 5, 1, '#a0642e'); }
+  g(-14, -17, 3, 17, '#f2b632'); g(11, -17, 3, 17, '#f2b632'); g(-14, -17, 1, 17, '#ffe08a'); g(-14, -4, 28, 2, '#d99a1f');
+  g(-13, -15, 1, 1, '#7a4a10'); g(-13, -5, 1, 1, '#7a4a10'); g(12, -15, 1, 1, '#7a4a10'); g(12, -5, 1, 1, '#7a4a10');
+  if (done) {
+    g(-13, -34, 26, 18, '#6d3f1a'); g(-12, -33, 24, 16, '#8a5226'); g(-13, -34, 3, 18, '#f2b632'); g(10, -34, 3, 18, '#f2b632');
+    g(-13, -36, 26, 3, '#a86a33'); g(-12, -37, 24, 2, '#c98a47');
+    g(-12, -19, 24, 4, '#2a160a'); g(-11, -20, 22, 1, '#ffe08a');
+    g(-10, -22, 20, 3, '#f2b632'); g(-8, -24, 16, 2, '#f2b632'); g(-5, -25, 10, 1, '#ffd66b');
+    g(-8, -23, 2, 1, '#fff2b0'); g(1, -22, 2, 1, '#fff2b0'); g(5, -24, 2, 1, '#fff2b0'); g(-3, -21, 2, 1, '#d99a1f');
+    if (!reduce) {
+      const bob = Math.round(Math.sin(t * 2 + i) * 2);
+      g(-4, -34 + bob, 3, 1, '#d9473f'); g(1, -34 + bob, 3, 1, '#d9473f'); g(-5, -33 + bob, 10, 2, '#d9473f');
+      g(-4, -31 + bob, 8, 1, '#d9473f'); g(-3, -30 + bob, 6, 1, '#d9473f'); g(-1, -29 + bob, 2, 1, '#d9473f'); g(-4, -33 + bob, 1, 1, '#ff8a80');
+    }
+  } else {
+    g(-14, -21, 28, 4, '#a86a33'); g(-13, -24, 26, 3, '#a86a33'); g(-11, -26, 22, 2, '#a86a33'); g(-8, -27, 16, 1, '#a86a33');
+    g(-14, -21, 28, 1, '#c98a47'); g(-13, -24, 26, 1, '#c98a47'); g(-11, -26, 22, 1, '#d8a05c'); g(-8, -27, 16, 1, '#e0ac68');
+    g(10, -24, 4, 3, 'rgba(0,0,0,.18)'); g(8, -26, 3, 2, 'rgba(0,0,0,.18)');
+    for (const bx of [-14, 11]) { g(bx, -21, 3, 4, '#f2b632'); g(bx + (bx < 0 ? 1 : 0), -24, 2, 3, '#f2b632'); }
+    g(-2, -27, 4, 11, '#f2b632'); g(-2, -27, 1, 11, '#ffe08a');
+    g(-3, -20, 6, 6, '#d99a1f'); g(-2, -19, 4, 4, '#f7c845'); g(-2, -19, 4, 1, '#fff2b0'); g(-1, -18, 2, 2, '#2a160a'); g(-1, -16, 1, 1, '#2a160a');
+    if (!reduce) for (let k = 0; k < 4; k++) {
+      const a = t * 2 + k * 1.6, sx = Math.round(Math.cos(a) * 22), sy = Math.round(-24 + Math.sin(a * 1.3) * 14);
+      if (Math.sin(a * 3) > 0) { g(sx, sy, 2, 2, '#fff2b0'); g(sx - 1, sy + 0, 1, 1, '#ffe08a'); g(sx + 2, sy, 1, 1, '#ffe08a'); }
+    }
+  }
+  g(-2, -50, 4, 26, '#4a2a12'); g(-2, -50, 1, 26, '#6b4220');
+  g(-31, -75, 62, 30, '#2f1a0a'); g(-30, -74, 60, 28, '#4a2a12');
+  g(-29, -73, 58, 26, done ? '#5f7a6a' : '#f2b632');
+  g(-29, -73, 58, 2, done ? '#7f9a8a' : '#ffd66b'); g(-29, -49, 58, 2, done ? '#476052' : '#c98a1f');
+  g(-28, -72, 1, 1, '#2f1a0a'); g(27, -72, 1, 1, '#2f1a0a'); g(-28, -50, 1, 1, '#2f1a0a'); g(27, -50, 1, 1, '#2f1a0a');
   ctx.font = '8px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   ctx.fillStyle = done ? '#dff0e4' : '#2a1d14';
-  ctx.fillText(MONTHS[i][0], x, py + 2);
+  ctx.fillText(MONTHS[i][0], x, y - 35);
 }
 
 /* ---------- render ---------- */
+function drift(sx, sy, w) {
+  R(sx - w + 1, sy + 0.5, 2 * w - 2, 0.5, '#36495c');
+  R(sx - w, sy, 2 * w, 0.5, '#4f677d'); R(sx - w + 1, sy - 0.5, 2 * w - 2, 0.5, '#5b758b');
+  R(sx - w + 2, sy - 1, 2 * w - 4, 0.5, '#6a859b'); R(sx - w + 3.5, sy - 1.5, 2 * w - 7, 0.5, '#7d98ad');
+}
 function render(t) {
-  const cx = Math.round(cam);
+  ctx.setTransform(K, 0, 0, K, 0, 0); ctx.imageSmoothingEnabled = false;
+  const cx = Math.round(cam * K) / K;
   R(0, 0, W, H, '#3d5266');
-  const c0 = Math.floor(cx / 6);
-  for (let gx = c0; gx <= c0 + Math.ceil(W / 6) + 1; gx++) {
-    for (let gy = 0; gy < Math.ceil(H / 6); gy++) {
+  R(0, 0, W, 6, 'rgba(20,32,48,.25)'); R(0, 6, W, 6, 'rgba(20,32,48,.12)');
+  const c0 = Math.floor(cx / 3);
+  for (let gx = c0; gx <= c0 + Math.ceil(W / 3) + 1; gx++) {
+    for (let gy = 0; gy < Math.ceil(H / 3); gy++) {
       const h = hash2(gx, gy);
-      if (h < 0.34) {
-        const px = gx * 6 + ((h * 977) | 0) % 5 - cx, py = gy * 6 + ((h * 1913) | 0) % 5;
-        R(px, py, h < 0.12 ? 3 : 2, 1, h < 0.12 ? '#4f667b' : (h < 0.23 ? '#33475a' : '#5c7489'));
+      if (h < 0.5) {
+        const px = gx * 3 + (Math.floor(h * 1000) % 6) / 2 - cx, py = gy * 3 + (Math.floor(h * 3000) % 6) / 2;
+        if (h < 0.06) R(px, py, 2, 0.5, '#62809a');
+        else if (h < 0.16) R(px, py, 1.5, 0.5, '#4f667b');
+        else if (h < 0.34) R(px, py, 1, 0.5, '#33475a');
+        else R(px, py, 0.5, 0.5, '#2f4254');
+      } else if (h > 0.985 && !reduce && Math.sin(t * 3 + h * 400) > 0.5) {
+        const px = gx * 3 - cx, py = gy * 3;
+        R(px, py, 1, 1, '#f4f9fc'); R(px - 0.5, py + 0.25, 2, 0.5, 'rgba(255,255,255,.6)'); R(px + 0.25, py - 0.5, 0.5, 2, 'rgba(255,255,255,.6)');
       }
     }
   }
-  for (let sx = 0; sx < W; sx++) {
-    const wx = sx + cx, py = pathY(wx);
-    R(sx, py - 11, 1, 23, '#8fa6ba'); R(sx, py - 9, 1, 19, '#d8e5ef');
-    const h = hash2(wx, 3);
-    if (h < 0.08) R(sx, py - 8 + Math.floor(h * 200) % 16, 1, 1, '#f4f9fc');
-    else if (h > 0.96) R(sx, py - 8 + Math.floor(h * 900) % 16, 1, 1, '#b7c9d8');
+  for (let gx = Math.floor(cx / 30) - 1; gx <= Math.floor((cx + W) / 30) + 1; gx++) {
+    for (let gy = 0; gy < Math.ceil(H / 30) + 1; gy++) {
+      const h = hash2(gx + 500, gy);
+      if (h < 0.5) {
+        const wx = gx * 30 + h * 40, wy = gy * 30 + hash2(gx, gy + 900) * 26;
+        if (Math.abs(wy - pathY(wx)) < 22) continue;
+        drift(Math.round((wx - cx) * 2) / 2, Math.round(wy * 2) / 2, 5 + Math.floor(h * 14));
+      }
+    }
+  }
+  for (let sx = 0; sx < W; sx += 0.5) {
+    const wx = sx + cx, py = pathY(wx), j = hash2(Math.floor(wx * 2), 7) < 0.3 ? 0.5 : 0, j2 = hash2(Math.floor(wx * 2), 8) < 0.3 ? 0.5 : 0;
+    R(sx, py - 11 + j, 0.5, 23 - j - j2, '#7f98ad');
+    R(sx, py - 10 + j, 0.5, 21 - j - j2, '#a9bfd0');
+    R(sx, py - 9, 0.5, 19, '#c9dbe8');
+    R(sx, py - 7, 0.5, 15, '#dce9f2');
+    R(sx, py - 4, 0.5, 9, '#e8f1f8');
+    const h = hash2(Math.floor(wx * 2), 3);
+    if (h < 0.07) R(sx, py - 8 + Math.floor(h * 220) % 16, 0.5, 0.5, '#ffffff');
+    else if (h > 0.95) R(sx, py - 8 + Math.floor(h * 900) % 16, 0.5, 0.5, '#aebfce');
+    else if (h > 0.9) R(sx, py - 9 + Math.floor(h * 700) % 18, 0.5, 0.5, '#bccfdd');
+  }
+  for (let k = Math.floor(cx / 11); k <= Math.floor((cx + W) / 11); k++) {
+    const x = k * 11, fy = pathY(x) + (k % 2 ? 3 : -2) + Math.round((hash2(k, 77) - 0.5) * 4) / 2;
+    R(x - cx, fy, 2, 1, '#bdd0de'); R(x - cx + 0.5, fy - 0.5, 1, 0.5, '#d0dfea');
   }
   for (const l of lamps) {
     const sx = Math.round(l.x - cx);
     if (sx < -40 || sx > W + 40) continue;
-    disc(sx, l.y - 16, 30, '#ffd27a', 0.06); disc(sx, l.y - 16, 20, '#ffd27a', 0.08); disc(sx, l.y - 16, 11, '#ffd27a', 0.1);
+    disc(sx, l.y - 20, 34, '#ffd27a', 0.05); disc(sx, l.y - 20, 24, '#ffd27a', 0.07); disc(sx, l.y - 20, 14, '#ffd27a', 0.09); disc(sx, l.y - 20, 6, '#fff0b8', 0.12);
   }
   for (const c of chests) {
     if (opened[c.i]) continue;
     const sx = Math.round(c.x - cx);
     if (sx < -40 || sx > W + 40) continue;
-    const r = 14 + (reduce ? 0 : Math.round(Math.sin(t * 3) * 2));
-    disc(sx, c.y - 8, r, '#ffe08a', 0.1); disc(sx, c.y - 8, r - 6, '#ffe08a', 0.12);
+    const r = 15 + (reduce ? 0 : Math.round(Math.sin(t * 3) * 2));
+    disc(sx, c.y - 8, r, '#ffe08a', 0.09); disc(sx, c.y - 8, r - 5, '#ffe08a', 0.11); disc(sx, c.y - 8, r - 10, '#fff2b0', 0.12);
   }
   const list = [];
-  for (const s of statics) if (s.x > cx - 40 && s.x < cx + W + 40) list.push(s);
-  for (const c of chests) if (c.x > cx - 40 && c.x < cx + W + 40) list.push({ t: 'chest', x: c.x, y: c.y, i: c.i });
+  for (const s of statics) if (s.x > cx - 50 && s.x < cx + W + 50) list.push(s);
+  for (const c of chests) if (c.x > cx - 50 && c.x < cx + W + 50) list.push({ t: 'chest', x: c.x, y: c.y, i: c.i });
   list.push({ t: 'her', x: foll.x, y: foll.y }, { t: 'him', x: lead.x, y: lead.y });
   list.sort((a, b) => a.y - b.y);
   const st = m => m ? Math.floor(walkT) % 2 : -1;
   for (const o of list) {
-    const sx = Math.round(o.x - cx), sy = Math.round(o.y);
+    const sx = Math.round((o.x - cx) * 2) / 2, sy = Math.round(o.y * 2) / 2;
     switch (o.t) {
-      case 'tree': pine(sx, sy, o.h); break;
-      case 'house': house(sx, sy, o.v); break;
-      case 'lamp': lampDraw(sx, sy); break;
+      case 'tree': pine(sx, sy, o.h, Math.floor(o.x * 3 + o.y)); break;
+      case 'house': house(sx, sy, o.v, t); break;
+      case 'lamp': lampDraw(sx, sy, t); break;
       case 'snowman': snowman(sx, sy); break;
+      case 'bush': bush(sx, sy); break;
+      case 'rock': rock(sx, sy); break;
       case 'chest': chestDraw(sx, sy, o.i, t); break;
-      case 'him': person(sx, sy, HIM, st(lead.moving), lead.dir); break;
-      case 'her': person(sx, sy, HER, st(foll.moving), foll.dir); break;
+      case 'him': person(sx, sy, HIM, st(lead.moving), lead.dir, t); break;
+      case 'her': person(sx, sy, HER, st(foll.moving), foll.dir, t); break;
     }
   }
   if (state === 'start') {
     ctx.font = '8px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     [[lead, CONFIG.labelHim], [foll, CONFIG.labelHer]].forEach(([p, name]) => {
       const sx = Math.round(p.x - cx), w = name.length * 8 + 6;
-      R(sx - w / 2, Math.round(p.y) - 36, w, 12, 'rgba(16,26,38,.8)');
-      ctx.fillStyle = '#e6eff6'; ctx.fillText(name, sx, Math.round(p.y) - 34);
+      R(sx - w / 2, Math.round(p.y) - 38, w, 12, 'rgba(16,26,38,.8)');
+      ctx.fillStyle = '#e6eff6'; ctx.fillText(name, sx, Math.round(p.y) - 36);
     });
   }
   ctx.fillStyle = '#ffffff';
   for (const f of flakes) {
     ctx.globalAlpha = f.big ? 0.95 : 0.7;
-    const s = f.big ? 2 : 1;
-    ctx.fillRect(Math.round(f.x), Math.round(f.y), s, s);
+    const s = f.big ? 1 : 0.5;
+    ctx.fillRect(Math.round(f.x * 2) / 2, Math.round(f.y * 2) / 2, s, s);
+    if (f.big) { ctx.globalAlpha = 0.5; ctx.fillRect(Math.round(f.x * 2) / 2 - 0.5, Math.round(f.y * 2) / 2 + 0.25, 2, 0.5); ctx.fillRect(Math.round(f.x * 2) / 2 + 0.25, Math.round(f.y * 2) / 2 - 0.5, 0.5, 2); }
   }
   ctx.globalAlpha = 1;
 }
@@ -672,7 +827,7 @@ $('chHead').addEventListener('click', () => {
 });
 cv.addEventListener('pointerdown', e => {
   if (state !== 'play') return;
-  const r = cv.getBoundingClientRect(), lx = (e.clientX - r.left) / S, ly = (e.clientY - r.top) / S, wx = lx + Math.round(cam);
+  const r = cv.getBoundingClientRect(), lx = (e.clientX - r.left) / S, ly = (e.clientY - r.top) / S, wx = lx + Math.round(cam * K) / K;
   for (const c of chests) {
     if (Math.abs(wx - c.x) < 14 && ly > c.y - 38 && ly < c.y + 4) { walkTo(c.i); return; }
   }
