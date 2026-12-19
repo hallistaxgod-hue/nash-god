@@ -387,7 +387,7 @@ function person(x, y, c, st, dir, t) {
   if (!c.img.complete || !c.img.naturalWidth) return;
   const fr = st < 0 ? 0 : WALK_FRAMES[st % 4];
   ctx.save(); ctx.translate(x, 0); if (dir < 0) ctx.scale(-1, 1);
-  ctx.drawImage(c.img, fr * c.w, 0, c.w, c.h, -c.ax / 2, y + 0.5 - c.h / 2, c.w / 2, c.h / 2);
+  drawLit(c.img, fr * c.w, 0, c.w, c.h, -c.ax / 2, y + 0.5 - c.h / 2, c.w / 2, c.h / 2, lampLit(x + curCx, y));
   ctx.restore();
 }
 /* Парные анимации, когда герои стоят 5–15 секунд. Кадры каждой лежат в одном листе подряд.
@@ -442,7 +442,7 @@ function pairDraw(x, y, fr, flip, A) {
   R(x - 11, y - 1, 22, 3, 'rgba(0,0,0,.26)'); R(x - 9, y - 1.5, 18, 2, 'rgba(0,0,0,.18)');
   if (!A.img.complete || !A.img.naturalWidth) return;
   ctx.save(); ctx.translate(x, 0); if (flip) ctx.scale(-1, 1);
-  ctx.drawImage(A.img, fr * A.w, 0, A.w, A.h, -A.ax / 2, y + 0.5 - A.h / 2, A.w / 2, A.h / 2);
+  drawLit(A.img, fr * A.w, 0, A.w, A.h, -A.ax / 2, y + 0.5 - A.h / 2, A.w / 2, A.h / 2, lampLit(x + curCx, y));
   ctx.restore();
 }
 function pine(x, y, h, seed) {
@@ -596,14 +596,15 @@ function house(x, y, v, t) {
     disc(x + (cxx + 4) / 2 + Math.sin(p * 6 + k) * 2, y + (top - 18) / 2 - p * 16, 1 + p * 2, '#dfe8ef', (1 - p) * 0.55);
   }
 }
+/* Фонарь — пиксель-арт с вашей картинки: столб с двумя фонарями. 1 пиксель спрайта = пол-единицы мира.
+   w/h — размер, ax — центр столба. LIGHTS — где горят окошки (в единицах мира от основания). */
+const LAMP = { w: 36, h: 82, ax: 18, u: 'data:image/png;base64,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' };
+LAMP.img = new Image(); LAMP.img.src = LAMP.u;
+const LIGHTS = [{ dx: -6.25, dy: -32.5 }, { dx: 5.75, dy: -32.5 }];
 function lampDraw(x, y, t) {
-  const g = FR(x, y);
-  g(-5, -2, 10, 3, '#10161d'); g(-3, -4, 6, 2, '#1b222b');
-  g(-2, -34, 4, 32, '#1b222b'); g(-2, -34, 1, 32, '#323d49');
-  g(-7, -44, 14, 3, '#1b222b');
-  g(-6, -42, 12, 13, '#1b222b'); g(-5, -41, 10, 11, '#ffcf5a'); g(-4, -40, 8, 9, '#ffe49a'); g(-2, -38, 4, 5, '#fff6d2');
-  g(-1, -42, 2, 13, '#1b222b'); g(-6, -36, 12, 1, '#1b222b');
-  g(-8, -46, 16, 2, '#1b222b'); g(-5, -48, 10, 2, '#1b222b'); g(-9, -47, 18, 3, '#eaf2f8'); g(-6, -49, 12, 2, '#f6fafc');
+  R(x - 6, y - 1, 12, 3, 'rgba(0,0,0,.26)'); R(x - 4.5, y - 1.5, 9, 2, 'rgba(0,0,0,.18)');
+  if (!LAMP.img.complete || !LAMP.img.naturalWidth) return;
+  ctx.drawImage(LAMP.img, x - LAMP.ax / 2, y + 0.5 - LAMP.h / 2, LAMP.w / 2, LAMP.h / 2);
 }
 /* 5 снеговиков — пиксель-арт спрайты с фото: 0=цилиндр+шарф, 1=колпак Санты, 2=наушники, 3=очки, 4=улыбка+зелёный шарф.
    w/h — размер в пикселях спрайта, ax — x-центр нижнего шара (точка привязки). Один пиксель спрайта = пол-единицы мира. */
@@ -676,9 +677,37 @@ function drift(sx, sy, w) {
   R(sx - w, sy, 2 * w, 0.5, '#4f677d'); R(sx - w + 1, sy - 0.5, 2 * w - 2, 0.5, '#5b758b');
   R(sx - w + 2, sy - 1, 2 * w - 4, 0.5, '#6a859b'); R(sx - w + 3.5, sy - 1.5, 2 * w - 7, 0.5, '#7d98ad');
 }
+/* мягкое свечение: радиальный градиент с плавным спадом вместо ступенчатых кругов; sy < 1 — сплюснутое пятно */
+function glow(x, y, r, rgb, a, sy) {
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+  for (let k = 0; k <= 10; k++) { const u = k / 10; g.addColorStop(u, 'rgba(' + rgb + ',' + (a * Math.pow(1 - u, 2.2)).toFixed(4) + ')'); }
+  ctx.save(); ctx.translate(x, y); ctx.scale(1, sy || 1); ctx.fillStyle = g; ctx.fillRect(-r, -r, 2 * r, 2 * r); ctx.restore();
+}
+/* подсветка героев у фонаря: чем ближе к столбу, тем светлее и тёплее спрайт */
+let curCx = 0;
+const litC = document.createElement('canvas'), litX = litC.getContext('2d');
+function lampLit(wx, wy) {
+  let m = 0;
+  for (const l of lamps) {
+    const d = Math.hypot(wx - l.x, (wy - l.y) * 0.8);
+    m = Math.max(m, Math.pow(Math.max(0, 1 - d / 95), 1.3));
+  }
+  return m;
+}
+function drawLit(img, sx, sy, sw, sh, dx, dy, dw, dh, k) {
+  if (k < 0.02) { ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh); return; }
+  litC.width = sw; litC.height = sh;
+  litX.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+  litX.globalCompositeOperation = 'source-atop';
+  litX.fillStyle = 'rgba(255,230,170,' + (k * 0.6).toFixed(3) + ')';
+  litX.fillRect(0, 0, sw, sh);
+  litX.globalCompositeOperation = 'source-over';
+  ctx.drawImage(litC, 0, 0, sw, sh, dx, dy, dw, dh);
+}
 function render(t) {
   ctx.setTransform(K, 0, 0, K, 0, 0); ctx.imageSmoothingEnabled = false;
   const cx = Math.round(cam * K) / K;
+  curCx = cx;
   R(0, 0, W, H, '#2e4156');
   R(0, 0, W, 6, 'rgba(16, 28, 44,.3)'); R(0, 6, W, 6, 'rgba(16, 28, 44,.14)');
   const c0 = Math.floor(cx / 3);
@@ -723,13 +752,16 @@ function render(t) {
     const x = k * 11, fy = pathY(x) + (k % 2 ? 3 : -2) + Math.round((hash2(k, 77) - 0.5) * 4) / 2;
     R(x - cx, fy, 2, 1, '#bdd0de'); R(x - cx + 0.5, fy - 0.5, 1, 0.5, '#d0dfea');
   }
-  // lamp glows (boosted for darker scene)
+  // lamp glows: one per lantern, plus a pool of light on the snow
   for (const l of lamps) {
     const sx = Math.round(l.x - cx);
-    if (sx < -40 || sx > W + 40) continue;
-    disc(sx, l.y - 20, 56, '#ffc86a', 0.08); disc(sx, l.y - 20, 44, '#ffc86a', 0.10); disc(sx, l.y - 20, 33, '#ffd27a', 0.14); disc(sx, l.y - 20, 23, '#ffd98a', 0.18); disc(sx, l.y - 20, 14, '#ffe3a0', 0.24); disc(sx, l.y - 20, 7, '#fff3c8', 0.34);
+    if (sx < -60 || sx > W + 60) continue;
+    for (const L of LIGHTS) {
+      const lx = sx + L.dx, ly = l.y + L.dy;
+      glow(lx, ly, 56, '255,198,106', 0.42); glow(lx, ly, 16, '255,232,165', 0.62);
+    }
     // световое пятно на снегу под фонарём
-    disc(sx, l.y + 12, 22, '#ffd27a', 0.10); disc(sx, l.y + 12, 13, '#ffe3a0', 0.12);
+    glow(sx, l.y + 12, 44, '255,210,122', 0.32, 0.45);
   }
   // marker glows (soft blue-gold shimmer for unopened)
   for (const c of chests) {
@@ -765,8 +797,11 @@ function render(t) {
   // свет фонарей поверх затемнения
   for (const l of lamps) {
     const sx = Math.round(l.x - cx);
-    if (sx < -40 || sx > W + 40) continue;
-    disc(sx, l.y - 20, 30, '#ffd27a', 0.07); disc(sx, l.y - 20, 18, '#ffdf94', 0.10); disc(sx, l.y - 20, 8, '#fff3c8', 0.14);
+    if (sx < -60 || sx > W + 60) continue;
+    for (const L of LIGHTS) {
+      const lx = sx + L.dx, ly = l.y + L.dy;
+      glow(lx, ly, 34, '255,210,122', 0.24); glow(lx, ly, 10, '255,243,200', 0.40);
+    }
   }
   ctx.fillStyle = '#ffffff';
   for (const f of flakes) {
