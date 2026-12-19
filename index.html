@@ -25,8 +25,14 @@
   --font-hand: 'Caveat', 'Comic Sans MS', cursive;
   color-scheme: dark;
 }
-html { box-sizing: border-box; height: 100%; }
+[hidden] { display: none !important; }
+html {
+  box-sizing: border-box; height: 100%;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+img { max-width: 100%; }
 body {
+  margin: 0;
   height: 100%;
   background: var(--night);
   color: var(--snow);
