@@ -329,10 +329,7 @@ function buildWorld() {
     lamps.push({ x, y }); statics.push({ t: 'lamp', x, y });
   }
   const houses = [];
-  [[250, -1, 0], [760, -1, 1], [1260, 1, 2], [1790, -1, 0], [2300, 1, 1], [2700, -1, 2]].forEach(([x, side, v]) => {
-    const y = clamp(pathY(x) + side * Math.round(H * 0.3), 44, H - 8);
-    const o = { t: 'house', x, y, v }; houses.push(o); statics.push(o);
-  });
+  /* домики убраны с карты (массив houses остаётся пустым) */
   [[1010, 1, 0], [2050, -1, 1], [680, 1, 2], [1540, -1, 3], [2400, 1, 4], [365, 1, 1]].forEach(([x, side, v]) => statics.push({ t: 'snowman', x, y: pathY(x) + side * 34, v }));
   const r = rng(11), count = Math.floor(WORLD_W * H / 2100);
   for (let n = 0; n < count; n++) {
