@@ -351,8 +351,8 @@ function buildFlakes() {
 
 function resize() {
   const cw = app.clientWidth, ch = app.clientHeight;
-  /* на телефоне масштаб мельче (1.5 вместо 2) — в кадр попадает больше карты */
-  S = cw < 640 ? 1.5 : Math.max(2, 2 * Math.ceil(cw / 900));
+  /* на телефоне масштаб мельче (1.25 вместо 2) — в кадр попадает больше карты */
+  S = cw < 640 ? 1.25 : Math.max(2, 2 * Math.ceil(cw / 900));
   W = Math.floor(cw / S); H = Math.floor(ch / S);
   cv.width = W * K; cv.height = H * K;
   cv.style.width = W * S + 'px'; cv.style.height = H * S + 'px';
